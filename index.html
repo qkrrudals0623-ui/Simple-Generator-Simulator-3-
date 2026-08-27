@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3구 LED 악력식 자가발전 손전등 시뮬레이터 (세로 모바일 특화)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'sans-serif'],
+                        outfit: ['Outfit', 'sans-serif']
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#1e1b4b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            overscroll-behavior-y: none;
+        }
+        canvas {
+            touch-action: none;
+        }
+        .active-squeeze {
+            transform: scale(0.96) translateY(2px);
+            filter: brightness(1.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans overflow-x-hidden bg-slate-50 text-slate-800 pb-6">
+
+    <!-- Top Header Bar -->
+    <header class="bg-white/95 border-b border-indigo-100 shadow-sm backdrop-blur-md sticky top-0 z-30 px-3 py-2.5">
+        <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 via-indigo-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-md shrink-0">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.2 text-[10px] font-bold bg-indigo-100 text-indigo-800 rounded-full border border-indigo-200">중3 과학</span>
+                        <span class="px-2 py-0.2 text-[10px] font-bold bg-amber-100 text-amber-800 rounded-full border border-amber-200">전자기 유도</span>
+                    </div>
+                    <h1 class="text-sm font-extrabold tracking-tight text-slate-900 truncate">3구 LED 자가발전 손전등</h1>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnSoundToggle" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center gap-1 transition text-xs font-semibold">
+                    <i id="soundIcon" class="fa-solid fa-volume-high text-amber-500"></i>
+                </button>
+                <button id="btnReset" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center gap-1 transition text-xs font-semibold">
+                    <i class="fa-solid fa-rotate-right text-indigo-600"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area - Completely Vertical Mobile Flow -->
+    <main class="flex-1 max-w-md w-full mx-auto p-3 flex flex-col gap-3.5">
+        
+        <!-- Simulation Canvas Card (Vertical Portrait Container for Mobile) -->
+        <section class="bg-white border border-indigo-100 rounded-2xl overflow-hidden shadow-md flex flex-col">
+            
+            <!-- Canvas Header Toolbar -->
+            <div class="p-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 z-10 text-xs">
+                <div class="flex items-center gap-1.5">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="font-bold text-slate-700 text-[11px]">내부 투시 시각화 (가로 본체 구조)</span>
+                </div>
+                
+                <div class="flex items-center gap-2 text-[11px] font-medium text-slate-700">
+                    <label class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-sm cursor-pointer hover:bg-slate-50 transition">
+                        <input type="checkbox" id="chkElectrons" checked class="rounded accent-amber-500">
+                        <i class="fa-solid fa-atom text-amber-500 text-xs"></i>
+                        <span>전자</span>
+                    </label>
+                    <label class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-sm cursor-pointer hover:bg-slate-50 transition">
+                        <input type="checkbox" id="chkSlowMotion" class="rounded accent-emerald-600">
+                        <i class="fa-solid fa-gauge-simple-high text-emerald-600 text-xs"></i>
+                        <span>슬로우</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Canvas Container (Horizontal Flashlight view optimized for mobile screens) -->
+            <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-gradient-to-b from-slate-900 via-slate-800 to-indigo-950 flex items-center justify-center overflow-hidden">
+                <canvas id="simCanvas" class="w-full h-full block cursor-pointer"></canvas>
+                
+                <!-- Floating Touch Hint Overlay -->
+                <div id="dragHint" class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 text-indigo-950 text-[11px] font-bold px-3 py-1.5 rounded-full border border-indigo-200 shadow-lg backdrop-blur pointer-events-none flex items-center gap-1.5 transition-opacity duration-300 max-w-[90%] text-center">
+                    <i class="fa-solid fa-hand-pointer text-amber-500 animate-bounce"></i>
+                    <span>손전등 하단의 레버를 쥐었다 폈다 하며 발전시켜 보세요!</span>
+                </div>
+            </div>
+
+            <!-- Live Telemetry Gauges (2x2 Grid) -->
+            <div class="grid grid-cols-2 border-t border-slate-200 bg-slate-50/90 p-2 gap-2 text-center">
+                <div class="bg-white border border-indigo-100 rounded-xl p-2 shadow-sm">
+                    <div class="text-[10px] text-slate-500 font-bold mb-0.5">회전 속도 (RPM)</div>
+                    <div class="text-lg font-black font-outfit text-indigo-600 flex items-center justify-center gap-1">
+                        <span id="gaugeRPM">0</span> <span class="text-[10px] font-semibold text-slate-400">RPM</span>
+                    </div>
+                </div>
+                <div class="bg-white border border-emerald-100 rounded-xl p-2 shadow-sm">
+                    <div class="text-[10px] text-slate-500 font-bold mb-0.5">유도 기전력 (전압)</div>
+                    <div class="text-lg font-black font-outfit text-emerald-600 flex items-center justify-center gap-1">
+                        <span id="gaugeVoltage">0.0</span> <span class="text-[10px] font-semibold text-slate-400">V</span>
+                    </div>
+                </div>
+                <div class="bg-white border border-amber-100 rounded-xl p-2 shadow-sm">
+                    <div class="text-[10px] text-slate-500 font-bold mb-0.5">유도 전류</div>
+                    <div class="text-lg font-black font-outfit text-amber-600 flex items-center justify-center gap-1">
+                        <span id="gaugeCurrent">0</span> <span class="text-[10px] font-semibold text-slate-400">mA</span>
+                    </div>
+                </div>
+                <div class="bg-white border border-rose-100 rounded-xl p-2 shadow-sm">
+                    <div class="text-[10px] text-slate-500 font-bold mb-0.5">3구 LED 밝기</div>
+                    <div class="text-lg font-black font-outfit text-rose-500 flex items-center justify-center gap-1">
+                        <span id="gaugeBrightness">0</span> <span class="text-[10px] font-semibold text-slate-400">%</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Controls & Switches Section -->
+        <section class="bg-white border border-indigo-100 rounded-2xl p-3.5 shadow-sm flex flex-col gap-3">
+            <h2 class="text-xs font-bold text-slate-900 border-b border-slate-100 pb-1.5 flex items-center justify-between">
+                <span class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-sliders text-indigo-600"></i>
+                    손전등 제어 스위치
+                </span>
+                <span class="text-[10px] font-semibold text-slate-400">실시간 조작</span>
+            </h2>
+
+            <!-- Lock & Power Toggles -->
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btnPowerSwitch" class="p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-900 active:bg-emerald-200 flex flex-col items-center gap-0.5 transition shadow-sm">
+                    <div class="flex items-center gap-1 font-bold text-xs">
+                        <i id="powerIcon" class="fa-solid fa-toggle-on text-emerald-600 text-base"></i>
+                        <span id="powerText">전원 ON</span>
+                    </div>
+                    <span class="text-[9px] text-slate-500 font-medium">회로 스위치</span>
+                </button>
+
+                <button id="btnLockSwitch" class="p-2.5 rounded-xl border border-slate-200 bg-slate-100/80 text-slate-700 active:bg-slate-300 flex flex-col items-center gap-0.5 transition shadow-sm">
+                    <div class="flex items-center gap-1 font-bold text-xs">
+                        <i id="lockIcon" class="fa-solid fa-lock-open text-slate-500 text-base"></i>
+                        <span id="lockText">잠금 OFF</span>
+                    </div>
+                    <span class="text-[9px] text-slate-500 font-medium">레버 수납</span>
+                </button>
+            </div>
+
+            <!-- Auto Pump Mode Toggle -->
+            <div>
+                <button id="btnAutoPump" class="w-full py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 text-indigo-900 border border-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
+                    <i class="fa-solid fa-robot text-indigo-600"></i>
+                    <span id="autoPumpText">자동 연속 펌핑 (시연용)</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Energy Transformation Vertical Flow Card -->
+        <section class="bg-white border border-indigo-100 rounded-2xl p-3.5 shadow-sm">
+            <h3 class="text-xs font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-arrows-spin text-indigo-600"></i>
+                <span>에너지 변환 단계 (세로 순서)</span>
+            </h3>
+            
+            <div class="flex flex-col gap-1.5 text-xs">
+                <div id="energyStep1" class="p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5 transition-all duration-300">
+                    <div class="w-6 h-6 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-xs shrink-0">1</div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-800 text-[11px]">악력 손 운동 (역학적 에너지)</div>
+                        <div class="text-[9px] text-slate-500">손으로 레버를 쥐어 운동 에너지 공급</div>
+                    </div>
+                </div>
+                <div id="energyStep2" class="p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5 transition-all duration-300">
+                    <div class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">2</div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-800 text-[11px]">기어 및 자석 회전 (회전 에너지)</div>
+                        <div class="text-[9px] text-slate-500">래칫 기어로 고속 회전 운동 변환</div>
+                    </div>
+                </div>
+                <div id="energyStep3" class="p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5 transition-all duration-300">
+                    <div class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs shrink-0">3</div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-800 text-[11px]">전자기 유도 (전기 에너지)</div>
+                        <div class="text-[9px] text-slate-500">코일 내 자기장 변화로 유도 전류 발생</div>
+                    </div>
+                </div>
+                <div id="energyStep4" class="p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5 transition-all duration-300">
+                    <div class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs shrink-0">4</div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-800 text-[11px]">3구 LED 방출 (빛 + 열 에너지)</div>
+                        <div class="text-[9px] text-slate-500">배터리 없이 상단 3구 LED 상향 발광</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Simulation State
+        const state = {
+            leverAngle: 0,
+            leverTarget: 0,
+            isLocked: false,
+            isPowerOn: true,
+            isAutoPumping: false,
+            
+            rotorSpeed: 0,
+            rotorAngle: 0,
+            rotorInertia: 0.982,
+            
+            voltage: 0,
+            current: 0,
+            brightness: 0,
+            
+            showElectrons: true,
+            slowMotion: false,
+            soundEnabled: true,
+
+            electrons: [],
+            lastSqueezeTime: 0
+        };
+
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Web Audio Synthesizer for Gear/Generator Sounds
+        let audioCtx = null;
+        function playGearSound(frequency = 220, duration = 0.05) {
+            if (!state.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(frequency + Math.random() * 30, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // Handle Canvas DPI Scaling
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        for (let i = 0; i < 18; i++) {
+            state.electrons.push({ progress: i / 18 });
+        }
+
+        function triggerHaptic() {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(12); } catch(e){}
+            }
+        }
+
+        // Squeeze & Release Actions
+        function squeezeLever() {
+            if (state.isLocked) return;
+            state.leverTarget = 1.0;
+            state.lastSqueezeTime = Date.now();
+            
+            const impulse = 15.0 + Math.random() * 3.0;
+            state.rotorSpeed += impulse;
+            
+            playGearSound(260 + state.rotorSpeed * 2.5, 0.04);
+            triggerHaptic();
+
+            const hint = document.getElementById('dragHint');
+            if (hint) hint.style.opacity = '0';
+        }
+
+        function releaseLever() {
+            if (!state.isLocked) {
+                state.leverTarget = 0.0;
+            }
+        }
+
+        // Switch Toggles
+        const btnLockSwitch = document.getElementById('btnLockSwitch');
+        btnLockSwitch.addEventListener('click', () => {
+            state.isLocked = !state.isLocked;
+            const lockIcon = document.getElementById('lockIcon');
+            const lockText = document.getElementById('lockText');
+            
+            if (state.isLocked) {
+                state.leverTarget = 0.95;
+                lockIcon.className = 'fa-solid fa-lock text-amber-600 text-base';
+                lockText.innerText = '잠금 ON';
+                btnLockSwitch.className = 'p-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 flex flex-col items-center gap-0.5 transition shadow-sm';
+            } else {
+                state.leverTarget = 0.0;
+                lockIcon.className = 'fa-solid fa-lock-open text-slate-500 text-base';
+                lockText.innerText = '잠금 OFF';
+                btnLockSwitch.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-100/80 text-slate-700 flex flex-col items-center gap-0.5 transition shadow-sm';
+            }
+            playGearSound(150, 0.08);
+        });
+
+        const btnPowerSwitch = document.getElementById('btnPowerSwitch');
+        btnPowerSwitch.addEventListener('click', () => {
+            state.isPowerOn = !state.isPowerOn;
+            const powerIcon = document.getElementById('powerIcon');
+            const powerText = document.getElementById('powerText');
+
+            if (state.isPowerOn) {
+                powerIcon.className = 'fa-solid fa-toggle-on text-emerald-600 text-base';
+                powerText.innerText = '전원 ON';
+                btnPowerSwitch.className = 'p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-900 flex flex-col items-center gap-0.5 transition shadow-sm';
+            } else {
+                powerIcon.className = 'fa-solid fa-toggle-off text-slate-400 text-base';
+                powerText.innerText = '전원 OFF';
+                btnPowerSwitch.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 flex flex-col items-center gap-0.5 transition shadow-sm';
+            }
+            playGearSound(400, 0.06);
+        });
+
+        let autoPumpInterval = null;
+        const btnAutoPump = document.getElementById('btnAutoPump');
+        btnAutoPump.addEventListener('click', () => {
+            state.isAutoPumping = !state.isAutoPumping;
+            const autoPumpText = document.getElementById('autoPumpText');
+
+            if (state.isAutoPumping) {
+                autoPumpText.innerText = '자동 연속 펌핑 중지';
+                btnAutoPump.className = 'w-full py-2 px-3 rounded-xl bg-indigo-600 text-white border border-indigo-500 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-md';
+                
+                autoPumpInterval = setInterval(() => {
+                    squeezeLever();
+                    setTimeout(releaseLever, 180);
+                }, 380);
+            } else {
+                autoPumpText.innerText = '자동 연속 펌핑 (시연용)';
+                btnAutoPump.className = 'w-full py-2 px-3 rounded-xl bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm';
+                clearInterval(autoPumpInterval);
+                releaseLever();
+            }
+        });
+
+        document.getElementById('chkElectrons').addEventListener('change', (e) => state.showElectrons = e.target.checked);
+        document.getElementById('chkSlowMotion').addEventListener('change', (e) => state.slowMotion = e.target.checked);
+
+        document.getElementById('btnSoundToggle').addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            const soundIcon = document.getElementById('soundIcon');
+            soundIcon.className = state.soundEnabled ? 'fa-solid fa-volume-high text-amber-500' : 'fa-solid fa-volume-xmark text-slate-400';
+        });
+
+        document.getElementById('btnReset').addEventListener('click', () => {
+            state.rotorSpeed = 0;
+            state.rotorAngle = 0;
+            state.leverAngle = 0;
+            state.leverTarget = 0;
+            state.isLocked = false;
+            state.isPowerOn = true;
+            if (state.isAutoPumping) btnAutoPump.click();
+            document.getElementById('chkSlowMotion').checked = false;
+            state.slowMotion = false;
+        });
+
+        canvas.addEventListener('mousedown', (e) => { e.preventDefault(); squeezeLever(); });
+        canvas.addEventListener('mouseup', (e) => { e.preventDefault(); releaseLever(); });
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); squeezeLever(); });
+        canvas.addEventListener('touchend', (e) => { e.preventDefault(); releaseLever(); });
+
+        function updatePhysics() {
+            const dt = state.slowMotion ? 0.008 : 0.016;
+
+            state.leverAngle += (state.leverTarget - state.leverAngle) * 0.25;
+
+            state.rotorSpeed *= state.rotorInertia;
+            if (state.rotorSpeed < 0.01) state.rotorSpeed = 0;
+            if (state.rotorSpeed > 180) state.rotorSpeed = 180;
+
+            state.rotorAngle += state.rotorSpeed * dt * 10;
+
+            const rpm = Math.round(state.rotorSpeed * 28);
+            const rmsVoltage = state.rotorSpeed * 0.042;
+            
+            state.voltage = rmsVoltage;
+
+            if (state.isPowerOn) {
+                state.current = rmsVoltage * 48;
+                state.brightness = Math.min(100, Math.round((rmsVoltage / 4.8) * 100));
+            } else {
+                state.current = 0;
+                state.brightness = 0;
+            }
+
+            if (state.isPowerOn && state.rotorSpeed > 0.5) {
+                const driftSpeed = (state.current / 250) * (state.slowMotion ? 0.005 : 0.012);
+                state.electrons.forEach(e => {
+                    e.progress = (e.progress + driftSpeed) % 1.0;
+                });
+            }
+
+            // Update UI Gauges
+            document.getElementById('gaugeRPM').innerText = rpm;
+            document.getElementById('gaugeVoltage').innerText = state.voltage.toFixed(1);
+            document.getElementById('gaugeCurrent').innerText = Math.round(state.current);
+            document.getElementById('gaugeBrightness').innerText = state.brightness;
+
+            updateEnergyDiagram();
+        }
+
+        function updateEnergyDiagram() {
+            const step1 = document.getElementById('energyStep1');
+            const step2 = document.getElementById('energyStep2');
+            const step3 = document.getElementById('energyStep3');
+            const step4 = document.getElementById('energyStep4');
+
+            const elapsed = Date.now() - state.lastSqueezeTime;
+            const isRecentlySqueezed = elapsed < 650;
+
+            // 1 -> 2 -> 3 -> 4 순서대로 불이 켜지며, 레버를 더 이상 누르지 않으면 2번이 혼자 켜져있지 않고 모두 꺼짐
+            const isStep1 = (state.leverAngle > 0.08 || isRecentlySqueezed) && elapsed >= 0;
+            const isStep2 = isStep1 && elapsed >= 60 && state.rotorSpeed > 2.5;
+            const isStep3 = isStep2 && elapsed >= 120 && state.voltage > 0.3;
+            const isStep4 = isStep3 && elapsed >= 180 && state.brightness > 5;
+
+            step1.className = `p-2 rounded-xl border flex items-center gap-2.5 transition-all duration-200 ${isStep1 ? 'border-orange-400 bg-orange-100/90 shadow-sm scale-[1.02] text-orange-950 font-bold' : 'border-slate-200 bg-slate-50 text-slate-700'}`;
+            step2.className = `p-2 rounded-xl border flex items-center gap-2.5 transition-all duration-200 ${isStep2 ? 'border-indigo-400 bg-indigo-100/90 shadow-sm scale-[1.02] text-indigo-950 font-bold' : 'border-slate-200 bg-slate-50 text-slate-700'}`;
+            step3.className = `p-2 rounded-xl border flex items-center gap-2.5 transition-all duration-200 ${isStep3 ? 'border-emerald-400 bg-emerald-100/90 shadow-sm scale-[1.02] text-emerald-950 font-bold' : 'border-slate-200 bg-slate-50 text-slate-700'}`;
+            step4.className = `p-2 rounded-xl border flex items-center gap-2.5 transition-all duration-200 ${isStep4 ? 'border-amber-400 bg-amber-100/90 shadow-sm scale-[1.02] text-amber-950 font-bold' : 'border-slate-200 bg-slate-50 text-slate-700'}`;
+        }
+
+        // Render Canvas with Horizontal Flashlight Layout (Left: Handle/Lever, Mid: Generator/Gears, Right: 3-LED Head)
+        function renderCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+
+            // Background
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, w, h);
+
+            // Subtle Background Grid
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            const gridSize = 20;
+            for (let x = 0; x < w; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 0; y < h; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            // Horizontal Flashlight Main Bounds
+            const flashX = w * 0.12;
+            const flashY = h * 0.22;
+            const flashW = w * 0.70;
+            const flashH = h * 0.56;
+
+            // 1. Rightward Light Beam Projection
+            if (state.brightness > 0) {
+                const beamAlpha = Math.min(1.0, (state.brightness / 100) * 0.85 + 0.15);
+                const headRightX = flashX + flashW;
+                const headCenterY = flashY + flashH * 0.5;
+
+                // Radial Glow
+                const outerGrad = ctx.createRadialGradient(headRightX, headCenterY, 5, headRightX + w * 0.3, headCenterY, w * 0.5);
+                outerGrad.addColorStop(0, `rgba(250, 204, 21, ${beamAlpha * 0.8})`);
+                outerGrad.addColorStop(0.5, `rgba(234, 179, 8, ${beamAlpha * 0.35})`);
+                outerGrad.addColorStop(1, 'rgba(234, 179, 8, 0)');
+
+                ctx.fillStyle = outerGrad;
+                ctx.beginPath();
+                ctx.arc(headRightX, headCenterY, w * 0.5, -Math.PI * 0.45, Math.PI * 0.45);
+                ctx.fill();
+
+                // Cone Rightward Beam
+                const beamGrad = ctx.createLinearGradient(headRightX, headCenterY, w, headCenterY);
+                beamGrad.addColorStop(0, `rgba(254, 240, 138, ${Math.min(0.98, beamAlpha * 0.95)})`);
+                beamGrad.addColorStop(0.3, `rgba(250, 204, 21, ${beamAlpha * 0.8})`);
+                beamGrad.addColorStop(1, 'rgba(234, 179, 8, 0)');
+
+                ctx.beginPath();
+                ctx.moveTo(headRightX, flashY + flashH * 0.10);
+                ctx.lineTo(w + 30, flashY - flashH * 0.35);
+                ctx.lineTo(w + 30, flashY + flashH * 1.35);
+                ctx.lineTo(headRightX, flashY + flashH * 0.90);
+                ctx.closePath();
+
+                ctx.fillStyle = beamGrad;
+                ctx.fill();
+            }
+
+            // 2. Horizontal Transparent Red Casing
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(flashX, flashY + 20);
+            ctx.arcTo(flashX, flashY, flashX + 20, flashY, 20);
+            ctx.lineTo(flashX + flashW - 16, flashY);
+            ctx.arcTo(flashX + flashW, flashY, flashX + flashW, flashY + 16, 16);
+            ctx.lineTo(flashX + flashW, flashY + flashH - 16);
+            ctx.arcTo(flashX + flashW, flashY + flashH, flashX + flashW - 16, flashY + flashH, 16);
+            
+            ctx.lineTo(flashX + flashW * 0.75, flashY + flashH);
+            ctx.lineTo(flashX + flashW * 0.70, flashY + flashH * 0.82);
+            ctx.lineTo(flashX + flashW * 0.22, flashY + flashH * 0.82);
+            ctx.lineTo(flashX + flashW * 0.16, flashY + flashH);
+            ctx.lineTo(flashX + 20, flashY + flashH);
+            ctx.arcTo(flashX, flashY + flashH, flashX, flashY + flashH - 20, 20);
+            ctx.closePath();
+
+            const casingGrad = ctx.createLinearGradient(flashX, flashY, flashX, flashY + flashH);
+            casingGrad.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
+            casingGrad.addColorStop(0.5, 'rgba(220, 38, 38, 0.32)');
+            casingGrad.addColorStop(1, 'rgba(185, 28, 28, 0.48)');
+            ctx.fillStyle = casingGrad;
+            ctx.fill();
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Highlight bar on top of casing
+            ctx.beginPath();
+            ctx.moveTo(flashX + 25, flashY + 6);
+            ctx.lineTo(flashX + flashW - 25, flashY + 6);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. Squeeze Lever Handle at Bottom
+            const leverPivotX = flashX + flashW * 0.18;
+            const leverPivotY = flashY + flashH * 0.84;
+            
+            const maxPopAngle = 0.32;
+            const currentAngle = (1 - state.leverAngle) * maxPopAngle;
+
+            ctx.save();
+            ctx.translate(leverPivotX, leverPivotY);
+            ctx.rotate(currentAngle);
+
+            const leverLength = flashW * 0.50;
+            const leverThickness = flashH * 0.18;
+
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(leverLength, 0);
+            ctx.quadraticCurveTo(leverLength + 8, leverThickness * 0.5, leverLength, leverThickness);
+            ctx.lineTo(0, leverThickness);
+            ctx.quadraticCurveTo(-8, leverThickness * 0.5, 0, 0);
+            ctx.closePath();
+
+            const leverGrad = ctx.createLinearGradient(0, 0, 0, leverThickness);
+            leverGrad.addColorStop(0, '#cbd5e1');
+            leverGrad.addColorStop(0.5, '#64748b');
+            leverGrad.addColorStop(1, '#475569');
+            ctx.fillStyle = leverGrad;
+            ctx.fill();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Finger Ribs on Lever Handle
+            for (let r = 1; r <= 4; r++) {
+                const rx = (leverLength / 5) * r;
+                ctx.beginPath();
+                ctx.arc(rx, leverThickness - 1, 4, 0, Math.PI, false);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Return Spring Visual
+            ctx.beginPath();
+            const springX = flashX + flashW * 0.42;
+            const springY1 = flashY + flashH * 0.82;
+            const springY2 = springY1 + (1 - state.leverAngle) * (flashH * 0.12);
+
+            ctx.moveTo(springX, springY1);
+            const coils = 5;
+            for (let i = 1; i <= coils; i++) {
+                const sy = springY1 + (springY2 - springY1) * (i / coils);
+                const sx = springX + (i % 2 === 0 ? 6 : -6);
+                ctx.lineTo(sx, sy);
+            }
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 4. Gears System (Drive gear and pinion)
+            const gearCenterX = flashX + flashW * 0.30;
+            const gearCenterY = flashY + flashH * 0.52;
+            const bigGearRadius = flashH * 0.24;
+            const bigGearTeeth = 18;
+            const bigGearDepth = bigGearRadius * 0.18;
+
+            const pinionRadius = flashH * 0.10;
+            const pinionTeeth = 8;
+            const pinionDepth = pinionRadius * 0.18;
+
+            const pitchR1 = bigGearRadius - bigGearDepth * 0.5;
+            const pitchR2 = pinionRadius - pinionDepth * 0.5;
+            const meshDistance = pitchR1 + pitchR2;
+
+            const pinionX = gearCenterX + meshDistance;
+            const pinionY = gearCenterY;
+
+            // Linkage arm connecting lever to drive gear
+            ctx.save();
+            ctx.beginPath();
+            const armStartPos = {
+                x: leverPivotX + Math.cos(currentAngle) * (leverLength * 0.45),
+                y: leverPivotY + Math.sin(currentAngle) * (leverLength * 0.45)
+            };
+            ctx.moveTo(armStartPos.x, armStartPos.y);
+            ctx.lineTo(gearCenterX - bigGearRadius * 0.3, gearCenterY + bigGearRadius * 0.4);
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.restore();
+
+            const bigGearAngle = state.leverAngle * 0.85;
+            drawGear(gearCenterX, gearCenterY, bigGearRadius, bigGearTeeth, bigGearAngle, '#94a3b8', '#334155');
+
+            const phaseOffset = Math.PI / pinionTeeth;
+            const pinionAngle = -state.rotorAngle + phaseOffset;
+            drawGear(pinionX, pinionY, pinionRadius, pinionTeeth, pinionAngle, '#cbd5e1', '#1e293b');
+
+            // 5. Generator Coil & Rotating Permanent Magnet N-S
+            const coilX = pinionX;
+            const coilY = pinionY;
+            const coilR = flashH * 0.24;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(coilX, coilY, coilR + 4, 0, Math.PI * 2);
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 7;
+            ctx.setLineDash([5, 4]);
+            ctx.stroke();
+            ctx.restore();
+
+            // Rotating N-S Magnet
+            ctx.save();
+            ctx.translate(coilX, coilY);
+            ctx.rotate(state.rotorAngle);
+
+            const magW = flashW * 0.18;
+            const magH = flashH * 0.12;
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-magW / 2, -magH / 2, magW / 2, magH, [4, 0, 0, 4]);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px Outfit';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('N', -magW / 4, 0);
+
+            ctx.fillStyle = '#3b82f6';
+            ctx.beginPath();
+            ctx.roundRect(0, -magH / 2, magW / 2, magH, [0, 4, 4, 0]);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText('S', magW / 4, 0);
+
+            ctx.restore();
+
+            // 6. Horizontal Electrical Circuit Wiring
+            const pathPixels = [
+                { x: coilX, y: coilY - coilR },
+                { x: coilX, y: flashY + flashH * 0.22 },
+                { x: flashX + flashW * 0.70, y: flashY + flashH * 0.22 },
+                { x: flashX + flashW * 0.82, y: flashY + flashH * 0.35 },
+                { x: flashX + flashW * 0.82, y: flashY + flashH * 0.65 },
+                { x: flashX + flashW * 0.70, y: flashY + flashH * 0.78 },
+                { x: coilX, y: flashY + flashH * 0.78 },
+                { x: coilX, y: coilY + coilR }
+            ];
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pathPixels[0].x, pathPixels[0].y);
+            for (let i = 1; i < pathPixels.length; i++) {
+                ctx.lineTo(pathPixels[i].x, pathPixels[i].y);
+            }
+            ctx.strokeStyle = state.isPowerOn ? '#38bdf8' : '#64748b';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Circuit Switch Gap Visual
+            const switchPt = pathPixels[1];
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(switchPt.x + 10, switchPt.y - 10, 24, 20);
+
+            ctx.beginPath();
+            ctx.moveTo(switchPt.x + 10, switchPt.y);
+            if (state.isPowerOn) {
+                ctx.lineTo(switchPt.x + 34, switchPt.y);
+                ctx.strokeStyle = '#22c55e';
+            } else {
+                ctx.lineTo(switchPt.x + 28, switchPt.y - 12);
+                ctx.strokeStyle = '#ef4444';
+            }
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Animated Electrons
+            if (state.showElectrons && state.isPowerOn && state.brightness > 0) {
+                const totalLength = getCircuitPathLength(pathPixels);
+
+                state.electrons.forEach(elec => {
+                    const pos = getPointAlongPath(pathPixels, elec.progress * totalLength);
+                    
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, 3.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.strokeStyle = '#fff8bc';
+                    ctx.lineWidth = 1;
+                    ctx.fill();
+                    ctx.stroke();
+                });
+            }
+            ctx.restore();
+
+            // 7. 3-Bulb LED Head (Right side vertical array)
+            const headX = flashX + flashW * 0.82;
+            const headY = flashY + flashH * 0.18;
+            const headW = flashW * 0.16;
+            const headH = flashH * 0.64;
+
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.roundRect(headX, headY, headW, headH, [0, 12, 12, 0]);
+            ctx.fill();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            const ledYPositions = [
+                headY + headH * 0.22,
+                headY + headH * 0.50,
+                headY + headH * 0.78
+            ];
+
+            ledYPositions.forEach((ly) => {
+                const bulbX = headX + headW * 0.45;
+
+                ctx.beginPath();
+                ctx.arc(bulbX, ly, 7.5, 0, Math.PI * 2);
+
+                if (state.brightness > 0) {
+                    const glowIntensity = Math.min(1.0, state.brightness / 100 + 0.15);
+                    ctx.fillStyle = `rgba(255, 251, 235, ${0.85 + glowIntensity * 0.15})`;
+                    ctx.shadowColor = '#facc15';
+                    ctx.shadowBlur = 20 * glowIntensity;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                } else {
+                    ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+                    ctx.fill();
+                }
+
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            });
+        }
+
+        // Draw Gear Helper Function
+        function drawGear(cx, cy, radius, teeth, angle, color1, color2) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+
+            ctx.beginPath();
+            const toothDepth = radius * 0.2;
+            const rOut = radius;
+            const rIn = radius - toothDepth;
+
+            for (let i = 0; i < teeth; i++) {
+                const a1 = (i / teeth) * Math.PI * 2;
+                const a2 = ((i + 0.32) / teeth) * Math.PI * 2;
+                const a3 = ((i + 0.50) / teeth) * Math.PI * 2;
+                const a4 = ((i + 0.82) / teeth) * Math.PI * 2;
+
+                if (i === 0) ctx.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+                ctx.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+                ctx.lineTo(Math.cos(a3) * rOut, Math.sin(a3) * rOut);
+                ctx.lineTo(Math.cos(a4) * rIn, Math.sin(a4) * rIn);
+            }
+            ctx.closePath();
+
+            ctx.fillStyle = color1;
+            ctx.fill();
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            // Center Gear Hub
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
+            ctx.fillStyle = color2;
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function getCircuitPathLength(pts) {
+            let len = 0;
+            for (let i = 0; i < pts.length - 1; i++) {
+                const dx = pts[i + 1].x - pts[i].x;
+                const dy = pts[i + 1].y - pts[i].y;
+                len += Math.sqrt(dx * dx + dy * dy);
+            }
+            return len;
+        }
+
+        function getPointAlongPath(pts, dist) {
+            let accumulated = 0;
+            for (let i = 0; i < pts.length - 1; i++) {
+                const dx = pts[i + 1].x - pts[i].x;
+                const dy = pts[i + 1].y - pts[i].y;
+                const segLen = Math.sqrt(dx * dx + dy * dy);
+
+                if (accumulated + segLen >= dist) {
+                    const ratio = (dist - accumulated) / segLen;
+                    return {
+                        x: pts[i].x + dx * ratio,
+                        y: pts[i].y + dy * ratio
+                    };
+                }
+                accumulated += segLen;
+            }
+            return pts[0];
+        }
+
+        function animate() {
+            updatePhysics();
+            renderCanvas();
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            animate();
+        };
+    </script>
+</body>
+</html>
